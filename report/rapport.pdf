@@ -1,0 +1,148 @@
+1. Introduction
+Les systèmes de recommandation jouent un rôle central dans de nombreuses applications
+ modernes telles que les plateformes de streaming, le e‑commerce et les réseaux sociaux. 
+ Leur objectif principal est de suggérer aux utilisateurs des contenus pertinents en se basant 
+ sur leurs préférences et comportements passés.
+Dans ce projet, nous proposons la conception d’un système de recommandation de films à partir
+ du dataset MovieLens Small, en exploitant deux approches issues de la fouille de données :
+la fouille de données tabulaires à travers des techniques de clustering,
+la fouille de graphes via la modélisation des interactions entre utilisateurs et films.
+
+L’objectif est de comparer ces deux approches, d’analyser leurs résultats et de proposer 
+une logique de recommandation argumentée.
+
+2. Description du Dataset
+Le dataset utilisé est MovieLens Small Dataset, fourni par le groupe de recherche GroupLens.
+Caractéristiques principales :
+610 utilisateurs
+9 724 films
+100 836 évaluations
+Notes comprises entre 0.5 et 5
+
+Fichiers utilisés :
+ratings.csv : identifiant utilisateur, identifiant film, note, timestamp
+movies.csv : identifiant film, titre, genres
+
+Analyse descriptive :
+Note moyenne : 3.50
+Médiane : 3.5
+La majorité des notes se situe entre 3 et 4
+
+Une visualisation de la distribution des notes montre une forte concentration autour des notes 
+positives, ce qui indique une tendance globale des utilisateurs à noter favorablement 
+les films qu’ils regardent.
+
+3. Méthodologie — Fouille de Données Tabulaires
+3.1 Préparation des données
+Les deux fichiers ratings.csv et movies.csv ont été fusionnés à l’aide de Pandas via 
+la colonne movieId.
+Les doublons et valeurs manquantes ont été supprimés.
+Une matrice utilisateurs × films (610 × 9724) a ensuite été construite, avec remplissage 
+des valeurs manquantes par 0.
+
+3.2 Clustering avec K-Means
+L’algorithme K-Means a été utilisé pour regrouper les utilisateurs selon leurs profils de notation.
+Plusieurs valeurs de K ont été testées à l’aide du Silhouette Score :
+K = 2 → 0.64
+K = 3 → 0.37
+K = 4 → 0.02
+K = 5 → 0.026
+Le meilleur score est obtenu pour K = 2. Cependant, K = 5 a été choisi afin d’obtenir 
+une segmentation plus fine des utilisateurs.
+
+Le score faible pour K = 5 s’explique par la forte sparsité des données et la diversité 
+des préférences. Malgré cela, le clustering reste exploitable pour la recommandation.
+
+3.3 Logique de Recommandation par Clusters
+Pour un utilisateur donné :
+
+Identification de son cluster
+Calcul des notes moyennes des films dans ce cluster
+Suppression des films déjà vus
+Recommandation des films les mieux notés
+
+  Exemple – utilisateur 1 :
+Film IDs recommandés : 318, 858, 589, 2762, 2918
+Cette méthode repose sur l’hypothèse que les utilisateurs d’un même cluster partagent des préférences similaires.
+
+4. Transformation en Graphe et Fouille
+4.1 Graphe biparti Utilisateurs ↔ Films
+Un graphe biparti a été construit avec :
+
+Nœuds : utilisateurs et films
+Arêtes : notation ≥ 3.5
+Poids : valeur de la note
+ 
+   Résultats :
+7 972 nœuds
+61 716 arêtes
+Ce graphe permet de visualiser les interactions positives et les films fréquemment appréciés.
+
+4.2 Analyse du graphe
+Deux techniques ont été appliquées pour analyser la structure du graphe utilisateurs–films.
+4.2.1 Mesures de centralité
+
+Degree centrality
+PageRank
+
+Les nœuds les plus centraux correspondent majoritairement à des utilisateurs très actifs ainsi qu’à des films largement appréciés par un grand nombre d’utilisateurs.
+Leur forte centralité s’explique par leur rôle de nœuds hubs, connectés à de nombreux autres nœuds dans le graphe.
+Ces films centraux tendent à être plus visibles dans les recommandations basées sur le graphe, ce qui favorise des suggestions populaires mais peut également introduire un biais de popularité au détriment de films moins connus.
+4.2.2 Graphe de similarité entre films
+La similarité cosinus a été calculée à partir de la matrice films × utilisateurs.
+
+Mesure utilisée : similarité cosinus
+Seuil : 0.8
+Graphe dense avec 260 245 arêtes
+
+Ce graphe met en évidence des groupes de films partageant un public similaire, ce qui signifie qu’ils sont souvent appréciés par les mêmes utilisateurs.
+Ces regroupements peuvent correspondre à des films du même genre, de la même époque ou ciblant des profils d’utilisateurs similaires, renforçant ainsi la pertinence des recommandations basées sur la proximité entre films.
+
+4.3 Graphe de similarité entre utilisateurs
+Un graphe utilisateurs–utilisateurs a également été construit en utilisant la similarité cosinus entre les profils de notation, avec un seuil élevé fixé à 0.8.
+
+Seulement 4 utilisateurs
+2 relations identifiées
+
+Ce résultat montre que les profils de notation très similaires sont rares dans ce dataset.
+Cela s’explique par la diversité des goûts des utilisateurs ainsi que par la forte sparsité des données, ce qui rend difficile l’identification de paires d’utilisateurs quasi identiques.
+
+4.4 Recommandation par Graphe
+La recommandation par graphe repose sur l’exploitation du graphe biparti utilisateurs–films construit à partir des notes (≥ 3.5).
+Pour un utilisateur donné, nous identifions les films auxquels il est connecté dans le graphe (films qu’il a bien notés), puis nous considérons les films fréquemment associés à ces interactions.
+Les films les plus connectés ou les plus fréquents dans ce voisinage sont ensuite recommandés, à condition qu’ils n’aient pas encore été vus par l’utilisateur.
+Cette approche exploite la structure du réseau et les relations entre utilisateurs et films, ce qui permet de proposer des recommandations basées sur les comportements similaires plutôt que sur les moyennes de notation.
+
+
+5. Comparaison des Deux Approches
+
+
+Critère                 Clustering           Graphe      
+Interprétabilité        ✅ Simple           ❌ Plus complexe
+Vision globale          ❌ Limitée          ✅ Excellente 
+Scalabilité             ✅ Bonne            ❌ Coûteuse
+Personnalisation        ✅ Moyenne          ✅ Élevée
+
+Les deux méthodes sont complémentaires :
+
+le clustering segmente les utilisateurs,
+le graphe exploite les relations fines entre utilisateurs et films.
+
+
+6. Conclusion
+Ce projet a permis de mettre en pratique des techniques de fouille de données 
+tabulaires et de graphes pour construire un système de recommandation de films.
+Malgré certaines limites (sparsité, coût computationnel), les deux approches offrent 
+des recommandations pertinentes et interprétables.
+Une combinaison des deux méthodes représenterait une perspective intéressante 
+pour améliorer la qualité des recommandations.
+
+
+#7. Remerciements
+
+Certains extraits de code ont été générés ou inspirés par des outils d’intelligence artificielle
+ tels que ChatGPT et GitHub Copilot. 
+Ces contributions ont été analysées, comprises et adaptées avant leur intégration dans ce projet.
+
+
+
